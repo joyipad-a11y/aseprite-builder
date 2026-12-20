@@ -47,7 +47,6 @@ jobs:
           body: Aseprite-${{ needs.fetch-aseprite-info.outputs.release-tag }}
           skipIfReleaseExists: true
           token: ${{ secrets.GITHUB_TOKEN }}
-     
 
   build-aseprite:
     name: Build Aseprite
@@ -81,16 +80,34 @@ jobs:
         shell: bash
         run: |
           git clone --recurse-submodules -j8 https://github.com/aseprite/aseprite --branch ${{ needs.fetch-aseprite-info.outputs.release-tag }}
-       
-      - name: Install Skia (Windows)
-        if: ${{ matrix.ui == 'gui' && runner.os == 'Windows' }}
-        shell: pwsh
+
+      # ---- Skia install (cross-platform, no `unzip` dependency on Windows) ----
+      # Use the repo's own laf/misc/skia-url.sh so the Skia version always
+      # matches this Aseprite tag. Download with curl (present on all runners),
+      # then extract with the platform-native tool. Windows Git Bash has no
+      # `unzip`, so extraction is delegated to powershell.exe Expand-Archive.
+      - name: Install Skia
+        shell: bash
+        working-directory: aseprite
         run: |
-          $skiaUrl = (Invoke-RestMethod -Uri "https://api.github.com/repos/aseprite/skia/releases/latest").tag_name
-          $url = "https://github.com/aseprite/skia/releases/download/$skiaUrl/Skia-Windows-Release-x64.zip"
-          Invoke-WebRequest -Uri $url -OutFile "skia.zip"
-          New-Item -ItemType Directory -Path "$env:GITHUB_WORKSPACE/deps" -Force
-          Expand-Archive -Path "skia.zip" -DestinationPath "$env:GITHUB_WORKSPACE/deps" -Force
+          skia_url=$(source laf/misc/skia-url.sh | xargs)
+          skia_file=$(basename "$skia_url")
+          echo "Downloading: $skia_url"
+          curl --ssl-revoke-best-effort -L -o "$skia_file" "$skia_url"
+          mkdir -p deps
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            powershell.exe -NoProfile -Command "Expand-Archive -LiteralPath '$skia_file' -DestinationPath 'deps' -Force"
+          else
+            unzip "$skia_file" -d deps
+          fi
+          # Skia zip unpacks into out/ and include/; assert the lib dir exists.
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            ls deps/out/Release-arm64
+          else
+            ls deps/out/Release-x64
+          fi
+      # -------------------------------------------------------------------------
+
       - uses: aseprite/get-ninja@main
       - uses: ilammy/msvc-dev-cmd@v1.13.0
         if: runner.os == 'Windows'
@@ -116,9 +133,9 @@ jobs:
             -DENABLE_SCRIPTING=$enable_scripting \
             -DENABLE_CCACHE=$enable_ccache \
             -DLAF_BACKEND=$laf_backend \
-            -DSKIA_DIR=$(realpath skia) \
+            -DSKIA_DIR=$(realpath deps) \
             -DOPENSSL_USE_STATIC_LIBS=ON \
-            -DSKIA_LIBRARY_DIR=$(realpath skia/out/Release-$skia_arch)
+            -DSKIA_LIBRARY_DIR=$(realpath deps/out/Release-$skia_arch)
       - name: Compiling
         shell: bash
         working-directory: aseprite

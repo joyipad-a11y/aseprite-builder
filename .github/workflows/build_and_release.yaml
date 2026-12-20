@@ -47,12 +47,7 @@ jobs:
           body: Aseprite-${{ needs.fetch-aseprite-info.outputs.release-tag }}
           skipIfReleaseExists: true
           token: ${{ secrets.GITHUB_TOKEN }}
-      # ↓↓↓ 新增这一整块 ↓↓↓
-      - name: Install unzip
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install unzip -y
-      # ↑↑↑ 新增结束 ↑↑↑
+     
 
   build-aseprite:
     name: Build Aseprite
@@ -86,6 +81,12 @@ jobs:
         shell: bash
         run: |
           git clone --recurse-submodules -j8 https://github.com/aseprite/aseprite --branch ${{ needs.fetch-aseprite-info.outputs.release-tag }}
+       # ↓↓↓ 新增这一整块 ↓↓↓
+      - name: Install unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y
+      # ↑↑↑ 新增结束 ↑↑↑
       - name: Install Skia
         working-directory: aseprite
         shell: bash

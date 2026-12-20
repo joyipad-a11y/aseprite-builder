@@ -81,17 +81,18 @@ jobs:
         shell: bash
         run: |
           git clone --recurse-submodules -j8 https://github.com/aseprite/aseprite --branch ${{ needs.fetch-aseprite-info.outputs.release-tag }}
-       # ↓↓↓ 新增这一整块 ↓↓↓
-      - name: Install unzip
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install unzip -y
-      # ↑↑↑ 新增结束 ↑↑↑
+       
       - name: Install Skia
         working-directory: aseprite
         shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Windows" ]] ; then
+            # ↓↓↓ 新增这一整块 ↓↓↓
+            - name: Install unzip
+              if: runner.os == 'Windows'
+                shell: pwsh
+              run: choco install unzip -y
+            # ↑↑↑ 新增结束 ↑↑↑
             choco install wget -y --no-progress
             wget https://github.com/aseprite/skia/releases/download/m124-08a5439a6b/Skia-Windows-Release-x64.zip
             unzip Skia-Windows-Release-x64.zip -d skia
